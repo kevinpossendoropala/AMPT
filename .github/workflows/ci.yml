@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends "$COMPILER" python3-pytest
+          sudo apt-get install -y --no-install-recommends "$COMPILER" python3-numpy python3-pytest
 
       # The default flags (-O), with the warnings on one line each for the summary.
       - name: Build
