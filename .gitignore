@@ -7,3 +7,10 @@ ampt
 # Run output written into ana/ (keep only the version marker)
 ana/*
 !ana/version
+
+# tests and tooling
+__pycache__/
+.ruff_cache/
+*.gcda
+*.gcno
+/coverage.*

@@ -1,0 +1,35 @@
+# Physics checks of AMPT (tests/physics/README.md). Every run is one event of the
+# repository's input.ampt with the values below changed (names: tests/ampt_tools.py DECK);
+# `system` picks projectile, target, energy and impact parameter (ampt_tools.SYSTEMS).
+
+checks:
+  conservation:
+    kind: conservation
+    about: >-
+      Event by event: net baryon number of the final record against A (exact), of the
+      initial partons against Npart, net electric charge against Z, and total energy
+      against that of the two beams, (A_proj + A_targ) sqrt(s_NN) / 2.
+    runs:
+      pp200_cascade: {system: pp200, NTMAX: 150, ioscar: 3}
+      oo200_no_cascade: {system: oo200, NTMAX: 3, ioscar: 3}
+      oo200_cascade: {system: oo200, NTMAX: 150, ioscar: 3}
+      auau19.6_cascade: {system: auau19.6, NTMAX: 150, ioscar: 3}
+      auau19.6_thick: {system: auau19.6, NTMAX: 150, ioscar: 3, ithick: 1}
+    seeds:
+      pp200_cascade: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+      oo200_no_cascade: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      oo200_cascade: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      auau19.6_cascade: [1, 2, 3]
+      auau19.6_thick: [1, 2, 3]
+
+  reference:
+    kind: reference
+    about: >-
+      With ithick 0, this build against the commit before finite nuclear thickness was
+      added (f5d8123, built here from the history), file by file for the same seed.
+      ithick 0 is documented to reproduce standard AMPT exactly.
+    commit: f5d8123
+    seed: 20261211
+    runs:
+      oo200: {system: oo200, NTMAX: 150, ioscar: 3, ithick: 0}
+      auau19.6: {system: auau19.6, NTMAX: 150, ioscar: 3, ithick: 0}
