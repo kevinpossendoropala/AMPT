@@ -1,0 +1,95 @@
+# Measures which lines of AMPT the tests execute, and sends the result to Codecov, which
+# reports on the lines a pull request changes. Besides the tests it runs the physics checks
+# with one event per system (run_check.py --capped).
+#
+# A separate workflow on purpose: if Codecov is unreachable, "CI" is not affected.
+name: Coverage
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write  # lets the upload prove where it comes from; no stored secret needed
+    env:
+      AMPT_FC: gfortran-13
+      # No optimisation, so that every source line maps to code that can be counted.
+      AMPT_FFLAGS: -O0 --coverage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the reference check builds an older commit
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gfortran-13 python3-pytest python3-yaml
+          pipx install gcovr==8.8
+
+      - name: Build
+        run: make ampt F77=gfortran-13 FFLAGS="$AMPT_FFLAGS"
+
+      - name: Test
+        run: |
+          python3 -m pytest -m "not known_issue" -ra
+          # the known-issue tests count for coverage too; they are expected to fail
+          python3 -m pytest -m known_issue -q || true
+
+      - name: Physics checks, one event per system
+        run: |
+          python3 tests/physics/run_check.py --exe ampt --work "$RUNNER_TEMP/capped" \
+            --all --capped --report "$GITHUB_STEP_SUMMARY"
+
+      - name: Coverage report
+        run: |
+          gcovr --root . --object-directory . --filter '[^/]+\.f$' \
+            --gcov-executable gcov-13 \
+            --gcov-suspicious-hits-threshold 1099511627776 \
+            --txt coverage.txt --cobertura coverage.xml --html coverage.html
+          {
+            echo "## Coverage"
+            echo
+            echo '```'
+            cat coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Pull requests from another repository cannot use the identity token; Codecov
+      # accepts their uploads without one.
+      - name: Upload to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: coverage.xml
+          disable_search: true
+          use_oidc: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+          fail_ci_if_error: false
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            coverage.txt
+            coverage.xml
+            coverage.html
